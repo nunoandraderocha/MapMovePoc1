@@ -1,9 +1,12 @@
+import { gameEvents } from "../core/event-bus.js";
 import { gridToIsometric } from "../core/grid.js";
 import { isBlocked } from "../mechanics/collision.js";
 import { tryToggleAdjacent } from "../mechanics/interaction.js";
 import { moveOnGrid } from "../mechanics/movement.js";
+import { isOnCell, shouldDoorBeOpen } from "../mechanics/triggers.js";
 import { level01 } from "../levels/level-01.js";
 import { level02 } from "../levels/level-02.js";
+import { level03 } from "../levels/level-03.js";
 
 const VIEW = { width: 800, height: 530 };
 const TILE = { width: 118, height: 62 };
@@ -19,34 +22,41 @@ export class LabScene extends window.Phaser.Scene {
     this.keyboardHandler = (event) => {
       if (!this.scene.isActive()) return;
 
-      const directions = {
-        KeyW: "up",
-        ArrowUp: "up",
-        KeyD: "right",
-        ArrowRight: "right",
-        KeyS: "down",
-        ArrowDown: "down",
-        KeyA: "left",
-        ArrowLeft: "left"
-      };
-
       if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) {
         event.preventDefault();
       }
 
-      const direction = directions[event.code];
+      const direction = this.keyboardDirections[event.code];
       if (direction) {
         this.move(direction);
       } else if (event.code === "KeyE" || event.code === "Space") {
         this.interact();
       }
     };
+    this.keyboardDirections = {
+      KeyW: "up",
+      ArrowUp: "up",
+      KeyD: "right",
+      ArrowRight: "right",
+      KeyS: "down",
+      ArrowDown: "down",
+      KeyA: "left",
+      ArrowLeft: "left"
+    };
   }
 
   init(data = {}) {
-    this.level = data.levelId === level02.id ? level02 : level01;
+    this.level = data.levelId === level02.id
+      ? level02
+      : data.levelId === level03.id
+        ? level03
+        : level01;
     this.playerPosition = { ...this.level.playerStart };
     this.lampOn = false;
+    this.switchOn = false;
+    this.plateActive = false;
+    this.doorOpen = false;
+    this.eventLog = [];
   }
 
   preload() {
@@ -61,6 +71,7 @@ export class LabScene extends window.Phaser.Scene {
     this.drawBackdrop();
     this.drawBoard();
     if (this.level.lamp) this.createLamp();
+    if (this.level.pressurePlate) this.createTriggerObjects();
     this.createPlayer();
     this.updateLevelUI();
     this.updateStatus();
@@ -155,6 +166,109 @@ export class LabScene extends window.Phaser.Scene {
     ], true);
     obstacle.lineStyle(2, 0xb28a5a, 0.9);
     obstacle.lineBetween(x - 10, y, x + 8, y + 9);
+  }
+
+  createTriggerObjects() {
+    this.pressurePlateGraphic = this.add.graphics().setDepth(18);
+    this.switchGraphic = this.add.graphics().setDepth(21);
+    this.doorGraphic = this.add.graphics().setDepth(24);
+    this.refreshTriggerStates();
+  }
+
+  drawPressurePlate() {
+    const center = this.toScreen(this.level.pressurePlate);
+    this.pressurePlateGraphic.clear();
+    this.pressurePlateGraphic.fillStyle(this.plateActive ? 0x5d4931 : 0x39463d, 1);
+    this.pressurePlateGraphic.fillPoints(this.diamond(center.x, center.y + 2, 0.48), true);
+    this.pressurePlateGraphic.fillStyle(this.plateActive ? 0xe7b766 : 0x697766, 1);
+    this.pressurePlateGraphic.fillPoints(this.diamond(center.x, center.y - 1, 0.35), true);
+    this.pressurePlateGraphic.lineStyle(2, this.plateActive ? 0xffe0a0 : 0x9ca48b, 0.9);
+    this.pressurePlateGraphic.strokePoints(this.diamond(center.x, center.y - 1, 0.35), true);
+  }
+
+  drawSwitch() {
+    const center = this.toScreen(this.level.switch);
+    this.switchGraphic.clear();
+    this.switchGraphic.fillStyle(0x263933, 0.35);
+    this.switchGraphic.fillEllipse(center.x, center.y + 14, 28, 10);
+    this.switchGraphic.fillStyle(0x76513a, 1);
+    this.switchGraphic.fillRect(center.x - 12, center.y + 6, 24, 8);
+    this.switchGraphic.fillStyle(0xb1885a, 1);
+    this.switchGraphic.fillRect(center.x - 2, center.y - 13, 4, 21);
+    this.switchGraphic.lineStyle(4, this.switchOn ? 0x8dbd83 : 0xc28b58, 1);
+    this.switchGraphic.lineBetween(
+      center.x,
+      center.y - 11,
+      center.x + (this.switchOn ? 9 : -8),
+      center.y - (this.switchOn ? 25 : 21)
+    );
+    this.switchGraphic.fillStyle(this.switchOn ? 0xc8e89c : 0xffd18a, 1);
+    this.switchGraphic.fillCircle(
+      center.x + (this.switchOn ? 9 : -8),
+      center.y - (this.switchOn ? 25 : 21),
+      5
+    );
+  }
+
+  drawDoor() {
+    const center = this.toScreen(this.level.door);
+    this.doorGraphic.clear();
+    this.doorGraphic.fillStyle(0x263933, 0.35);
+    this.doorGraphic.fillEllipse(center.x, center.y + 17, 47, 13);
+    this.doorGraphic.fillStyle(0x563e32, 1);
+    this.doorGraphic.fillRect(center.x - 20, center.y - 29, 7, 48);
+    this.doorGraphic.fillRect(center.x + 13, center.y - 29, 7, 48);
+    this.doorGraphic.fillRect(center.x - 20, center.y - 32, 40, 7);
+
+    if (this.doorOpen) {
+      this.doorGraphic.fillStyle(0x9bc384, 0.9);
+      this.doorGraphic.fillPoints(this.diamond(center.x, center.y + 2, 0.3), true);
+      return;
+    }
+
+    this.doorGraphic.fillStyle(0x79553b, 1);
+    this.doorGraphic.fillRect(center.x - 12, center.y - 25, 24, 42);
+    this.doorGraphic.lineStyle(2, 0xb48a5c, 1);
+    this.doorGraphic.strokeRect(center.x - 12, center.y - 25, 24, 42);
+    this.doorGraphic.fillStyle(0xe4ba73, 1);
+    this.doorGraphic.fillCircle(center.x + 7, center.y - 3, 2);
+  }
+
+  recordMechanicEvent(eventName, label, detail) {
+    gameEvents.emit(eventName, { levelId: this.level.id, ...detail });
+    this.eventLog.unshift(label);
+    this.eventLog = this.eventLog.slice(0, 2);
+  }
+
+  refreshTriggerStates() {
+    const plateActive = isOnCell(this.playerPosition, this.level.pressurePlate);
+    const doorOpen = shouldDoorBeOpen(
+      this.playerPosition,
+      this.level.pressurePlate,
+      this.switchOn,
+      this.level.door
+    );
+
+    if (plateActive !== this.plateActive) {
+      this.plateActive = plateActive;
+      this.recordMechanicEvent(
+        plateActive ? "pressure-plate:activated" : "pressure-plate:released",
+        plateActive ? "placa ativada" : "placa libertada",
+        { position: this.level.pressurePlate }
+      );
+    }
+    if (doorOpen !== this.doorOpen) {
+      this.doorOpen = doorOpen;
+      this.recordMechanicEvent(
+        doorOpen ? "door:opened" : "door:closed",
+        doorOpen ? "porta abriu" : "porta fechou",
+        { position: this.level.door }
+      );
+    }
+
+    this.drawPressurePlate();
+    this.drawSwitch();
+    this.drawDoor();
   }
 
   diamond(x, y, scale = 1) {
@@ -274,17 +388,23 @@ export class LabScene extends window.Phaser.Scene {
 
   updateLevelUI() {
     const isMovementLevel = this.level.id === level01.id;
+    const isCollisionLevel = this.level.id === level02.id;
+    const hasAction = Boolean(this.level.lamp || this.level.switch);
     document.querySelector("#page-title").textContent = this.level.title;
     document.title = `MapMovePoc1 — ${this.level.title}`;
     document.querySelector("#level-intro").textContent = isMovementLevel
       ? "Explora a grelha e acende o candeeiro."
-      : "Encontra caminho entre as caixas sem sair da grelha.";
+      : isCollisionLevel
+        ? "Encontra caminho entre as caixas sem sair da grelha."
+        : "Pisa na placa ou alterna o interruptor junto à porta.";
     document.querySelector("#game-panel").setAttribute("aria-label", `Jogo ${this.level.title}`);
     document.querySelector("#level-name").textContent = isMovementLevel
       ? "MOVIMENTO · INTERAÇÃO"
-      : "COLISÕES";
-    document.querySelector("#action-button").hidden = !this.level.lamp;
-    document.querySelector("#action-help").hidden = !this.level.lamp;
+      : isCollisionLevel
+        ? "COLISÕES"
+        : "TRIGGERS · SWITCHES";
+    document.querySelector("#action-button").hidden = !hasAction;
+    document.querySelector("#action-help").hidden = !hasAction;
 
     document.querySelectorAll("[data-level]").forEach((button) => {
       const active = button.dataset.level === this.level.id;
@@ -308,6 +428,16 @@ export class LabScene extends window.Phaser.Scene {
       this.setStatus("Uma caixa bloqueia esse caminho.");
       return;
     }
+    if (this.level.door
+      && isOnCell(destination, this.level.door)
+      && !this.doorOpen) {
+      this.setStatus("Porta fechada. Ativa a placa ou o interruptor.");
+      return;
+    }
+    if (this.level.switch && isOnCell(destination, this.level.switch)) {
+      this.setStatus("O interruptor ocupa essa quadrícula; interage ao lado dele.");
+      return;
+    }
     if (this.level.lamp
       && destination.col === this.level.lamp.col
       && destination.row === this.level.lamp.row) {
@@ -318,6 +448,7 @@ export class LabScene extends window.Phaser.Scene {
     this.playerPosition = destination;
     this.game.canvas.dataset.gridCol = String(destination.col);
     this.game.canvas.dataset.gridRow = String(destination.row);
+    if (this.level.pressurePlate) this.refreshTriggerStates();
     this.updateStatus();
     this.tweens.killTweensOf(this.player);
     this.player.setFrame(FACING_FRAME[direction]);
@@ -332,6 +463,28 @@ export class LabScene extends window.Phaser.Scene {
   }
 
   interact() {
+    if (this.level.switch) {
+      const result = tryToggleAdjacent(
+        this.playerPosition,
+        this.level.switch,
+        this.switchOn
+      );
+      if (!result.interacted) {
+        this.setStatus("Aproxima-te do interruptor para o usar.");
+        return;
+      }
+
+      this.switchOn = result.isOn;
+      this.recordMechanicEvent(
+        "switch:toggled",
+        this.switchOn ? "interruptor ligado" : "interruptor desligado",
+        { position: this.level.switch, isOn: this.switchOn }
+      );
+      this.refreshTriggerStates();
+      this.updateStatus();
+      return;
+    }
+
     if (!this.level.lamp) {
       this.setStatus("Este nível testa movimento e colisões.");
       return;
@@ -354,6 +507,16 @@ export class LabScene extends window.Phaser.Scene {
   }
 
   updateStatus() {
+    if (this.level.pressurePlate) {
+      const events = this.eventLog.length > 0
+        ? ` · Eventos: ${this.eventLog.join(", ")}`
+        : "";
+      this.setStatus(
+        `Placa ${this.plateActive ? "ATIVA" : "LIVRE"} · Interruptor ${this.switchOn ? "ON" : "OFF"} · Porta ${this.doorOpen ? "ABERTA" : "FECHADA"}${events}`
+      );
+      return;
+    }
+
     if (!this.level.lamp) {
       const { col, row } = this.playerPosition;
       this.setStatus(`Posição ${col + 1}, ${row + 1} · caixas e limites bloqueiam.`);

@@ -22,6 +22,14 @@ O personagem usa o spritesheet fornecido (oito orientações, 32 × 32 px). As r
 - Teclado e D-pad mantêm os mesmos controlos do primeiro nível.
 - A barra do jogo permite alternar entre níveis sem recarregar a página.
 
+## Level 03 — Triggers & Switches
+
+- Mapa isométrico de 5 × 5 quadrículas com uma placa de pressão, um interruptor e uma porta.
+- A placa abre a porta apenas enquanto o personagem estiver sobre ela; o interruptor abre-a enquanto estiver ligado.
+- A porta fica aberta enquanto o personagem ocupa a sua quadrícula e bloqueia a passagem quando fechada.
+- Interação com o interruptor apenas a partir de uma quadrícula adjacente.
+- A mecânica publica eventos de ativação/libertação da placa, alternância do interruptor e abertura/fecho da porta.
+
 ## Assets guardados
 
 - `assets/characters/`: spritesheet PNG, metadados JSON e o ZIP original.
@@ -47,7 +55,7 @@ Com Node.js 20 ou superior:
 npm test
 ```
 
-Os testes usam o runner nativo `node:test` e cobrem movimento, limites, conversão isométrica, interação adjacente e colisões.
+Os testes usam o runner nativo `node:test` e cobrem movimento, limites, conversão isométrica, interação adjacente, colisões, eventos e regras de triggers/portas.
 
 ## Publicar no GitHub Pages
 
@@ -67,8 +75,11 @@ src/
   mechanics/movement.js
   mechanics/interaction.js
   mechanics/collision.js
+  mechanics/triggers.js
   levels/level-01.js
   levels/level-02.js
+  levels/level-03.js
+  core/event-bus.js
   scenes/lab-scene.js
   main.js
 tests/
@@ -77,6 +88,7 @@ docs/
   VERDICTS.md
   test-results/level-01.md
   test-results/level-02.md
+  test-results/level-03.md
 ```
 
 Consultar [`docs/TEST_STRATEGY.md`](docs/TEST_STRATEGY.md) e [`docs/VERDICTS.md`](docs/VERDICTS.md) antes de alterar mecânicas já avaliadas.
