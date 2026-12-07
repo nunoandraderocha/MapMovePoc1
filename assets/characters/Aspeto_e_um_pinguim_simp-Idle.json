@@ -1,0 +1,45 @@
+{
+  "character": {
+    "id": "91146696-68e9-4ef9-bde8-bd3e29f15d29",
+    "name": "Idle",
+    "prompt": "\nAspeto: \u00e9 um pinguim simp\u00e1tico e aventureiro, que usa \u00f3culos, uma camisola azul, chap\u00e9u de explorador e uma mochila.\n\nPersonalidade: \u00e9 o her\u00f3i das aventuras, que explora novos lugares, enfrenta desafios e procura solu\u00e7\u00f5es para os problemas que encontra.\n\nCompanheiro: est\u00e1 sempre acompanhado pelo seu irm\u00e3ozinho, que participa nas aventuras.\n\nMiss\u00e3o: explorar o mundo, descobrir objetos escondidos, resolver enigmas e recuperar os misteriosos blocos LEGO m\u00e1gicos.\n\nUniverso: a sua primeira grande aventura acontece na Ilha dos Brincadeiros, onde tem de encontrar um mapa e reunir pe\u00e7as LEGO para construir uma jangada.",
+    "size": {
+      "width": 32,
+      "height": 32
+    },
+    "directions": 8,
+    "view": "low top-down"
+  },
+  "spritesheet": {
+    "path": "Aspeto_e_um_pinguim_simp-Idle.png",
+    "cell_size": {
+      "width": 32,
+      "height": 32
+    },
+    "sheet_size": {
+      "width": 256,
+      "height": 32
+    },
+    "columns": 8,
+    "pivot": "cell-center",
+    "rows": [
+      {
+        "row": 0,
+        "type": "rotations",
+        "frame_count": 8,
+        "directions": [
+          "south",
+          "south-east",
+          "east",
+          "north-east",
+          "north",
+          "north-west",
+          "west",
+          "south-west"
+        ]
+      }
+    ]
+  },
+  "export_version": "1.0",
+  "export_date": "2026-12-05T23:26:57.636210+00:00"
+}
