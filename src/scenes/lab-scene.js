@@ -4,16 +4,21 @@ import { isBlocked } from "../mechanics/collision.js";
 import { tryToggleAdjacent } from "../mechanics/interaction.js";
 import { moveOnGrid } from "../mechanics/movement.js";
 import { tryMoveMovableObject } from "../mechanics/object-manipulation.js";
+import { isPuzzleComplete, tryCollectKey, tryUnlockDoor } from "../mechanics/puzzle-logic.js";
 import { isOnCell, shouldDoorBeOpen } from "../mechanics/triggers.js";
 import { level01 } from "../levels/level-01.js";
 import { level02 } from "../levels/level-02.js";
 import { level03 } from "../levels/level-03.js";
 import { level04 } from "../levels/level-04.js";
+import { level05 } from "../levels/level-05.js";
 
 const VIEW = { width: 800, height: 530 };
 const TILE = { width: 118, height: 62 };
 const ORIGIN = { x: VIEW.width / 2, y: 112 };
 const FACING_FRAME = { up: 3, right: 1, down: 7, left: 5 };
+const LEVEL_BY_ID = new Map(
+  [level01, level02, level03, level04, level05].map((level) => [level.id, level])
+);
 
 export class LabScene extends window.Phaser.Scene {
   constructor() {
@@ -48,13 +53,7 @@ export class LabScene extends window.Phaser.Scene {
   }
 
   init(data = {}) {
-    this.level = data.levelId === level02.id
-      ? level02
-      : data.levelId === level03.id
-        ? level03
-        : data.levelId === level04.id
-          ? level04
-          : level01;
+    this.level = LEVEL_BY_ID.get(data.levelId) || level01;
     this.playerPosition = { ...this.level.playerStart };
     this.objectPosition = this.level.movableObject
       ? { ...this.level.movableObject }
@@ -64,6 +63,9 @@ export class LabScene extends window.Phaser.Scene {
     this.switchOn = false;
     this.plateActive = false;
     this.doorOpen = false;
+    this.hasKey = false;
+    this.doorUnlocked = false;
+    this.puzzleComplete = false;
     this.eventLog = [];
   }
 
@@ -81,6 +83,7 @@ export class LabScene extends window.Phaser.Scene {
     if (this.level.lamp) this.createLamp();
     if (this.level.pressurePlate) this.createTriggerObjects();
     if (this.level.movableObject) this.createMovableObject();
+    if (this.level.key) this.createPuzzleObjects();
     this.createPlayer();
     this.updateLevelUI();
     this.updateStatus();
@@ -193,6 +196,82 @@ export class LabScene extends window.Phaser.Scene {
       this.toScreen(this.objectPosition),
       this.objectHeld
     );
+  }
+
+  createPuzzleObjects() {
+    this.keyGraphic = this.add.graphics().setDepth(25);
+    this.puzzleDoorGraphic = this.add.graphics().setDepth(24);
+    this.exitGraphic = this.add.graphics().setDepth(12);
+    this.drawPuzzleKey();
+    this.drawPuzzleDoor();
+    this.drawPuzzleExit();
+  }
+
+  drawPuzzleKey() {
+    this.keyGraphic.clear();
+    if (this.hasKey) return;
+
+    const center = this.toScreen(this.level.key);
+    const x = center.x;
+    const y = center.y - 16;
+    this.keyGraphic.lineStyle(4, 0x493a2d, 1);
+    this.keyGraphic.lineBetween(x - 9, y, x + 12, y);
+    this.keyGraphic.lineBetween(x + 7, y, x + 7, y + 7);
+    this.keyGraphic.lineBetween(x + 12, y, x + 12, y + 5);
+    this.keyGraphic.fillStyle(0xf0c66f, 1);
+    this.keyGraphic.fillCircle(x - 11, y, 7);
+    this.keyGraphic.fillStyle(0x405955, 1);
+    this.keyGraphic.fillCircle(x - 11, y, 3);
+    this.keyGraphic.lineStyle(4, 0xf0c66f, 1);
+    this.keyGraphic.lineBetween(x - 5, y, x + 12, y);
+    this.keyGraphic.lineBetween(x + 7, y, x + 7, y + 7);
+    this.keyGraphic.lineBetween(x + 12, y, x + 12, y + 5);
+  }
+
+  drawPuzzleDoor() {
+    const center = this.toScreen(this.level.door);
+    const x = center.x;
+    const y = center.y;
+    this.puzzleDoorGraphic.clear();
+    this.puzzleDoorGraphic.fillStyle(0x263933, 0.35);
+    this.puzzleDoorGraphic.fillEllipse(x, y + 17, 47, 13);
+    this.puzzleDoorGraphic.fillStyle(0x563e32, 1);
+    this.puzzleDoorGraphic.fillRect(x - 20, y - 29, 7, 48);
+    this.puzzleDoorGraphic.fillRect(x + 13, y - 29, 7, 48);
+    this.puzzleDoorGraphic.fillRect(x - 20, y - 32, 40, 7);
+
+    if (this.doorUnlocked) {
+      this.puzzleDoorGraphic.fillStyle(0x9bc384, 0.9);
+      this.puzzleDoorGraphic.fillPoints(this.diamond(x, y + 2, 0.3), true);
+      this.puzzleDoorGraphic.fillStyle(0x79553b, 1);
+      this.puzzleDoorGraphic.fillRect(x + 5, y - 24, 9, 40);
+      this.puzzleDoorGraphic.lineStyle(2, 0xb48a5c, 1);
+      this.puzzleDoorGraphic.strokeRect(x + 5, y - 24, 9, 40);
+      return;
+    }
+
+    this.puzzleDoorGraphic.fillStyle(0x79553b, 1);
+    this.puzzleDoorGraphic.fillRect(x - 12, y - 25, 24, 42);
+    this.puzzleDoorGraphic.lineStyle(2, 0xb48a5c, 1);
+    this.puzzleDoorGraphic.strokeRect(x - 12, y - 25, 24, 42);
+    this.puzzleDoorGraphic.fillStyle(0xe4ba73, 1);
+    this.puzzleDoorGraphic.fillRect(x - 5, y - 10, 10, 9);
+    this.puzzleDoorGraphic.fillCircle(x, y - 10, 5);
+    this.puzzleDoorGraphic.fillStyle(0x79553b, 1);
+    this.puzzleDoorGraphic.fillCircle(x, y - 10, 2);
+  }
+
+  drawPuzzleExit() {
+    const center = this.toScreen(this.level.exit);
+    this.exitGraphic.clear();
+    this.exitGraphic.fillStyle(this.doorUnlocked ? 0x9bc384 : 0x6a7160, 0.8);
+    this.exitGraphic.fillPoints(this.diamond(center.x, center.y - 1, 0.42), true);
+    this.exitGraphic.lineStyle(2, this.puzzleComplete ? 0xffe6a3 : 0xd5d4a0, 0.95);
+    this.exitGraphic.strokePoints(this.diamond(center.x, center.y - 1, 0.42), true);
+    this.exitGraphic.fillStyle(this.puzzleComplete ? 0xffe6a3 : 0x334a40, 1);
+    this.exitGraphic.fillRect(center.x - 7, center.y - 19, 14, 21);
+    this.exitGraphic.lineStyle(2, 0xe9d9a1, 1);
+    this.exitGraphic.strokeRect(center.x - 7, center.y - 19, 14, 21);
   }
 
   createTriggerObjects() {
@@ -417,6 +496,7 @@ export class LabScene extends window.Phaser.Scene {
     const isMovementLevel = this.level.id === level01.id;
     const isCollisionLevel = this.level.id === level02.id;
     const isTriggerLevel = this.level.id === level03.id;
+    const isPuzzleLevel = this.level.id === level05.id;
     const hasAction = Boolean(this.level.lamp || this.level.switch || this.level.movableObject);
     document.querySelector("#page-title").textContent = this.level.title;
     document.title = `MapMovePoc1 — ${this.level.title}`;
@@ -426,7 +506,9 @@ export class LabScene extends window.Phaser.Scene {
         ? "Encontra caminho entre as caixas sem sair da grelha."
         : isTriggerLevel
           ? "Pisa na placa ou alterna o interruptor junto à porta."
-          : "Empurra a caixa ou agarra-a para a puxar.";
+          : isPuzzleLevel
+            ? "Recolhe a chave, abre a porta e alcança a saída."
+            : "Empurra a caixa ou agarra-a para a puxar.";
     document.querySelector("#game-panel").setAttribute("aria-label", `Jogo ${this.level.title}`);
     document.querySelector("#level-name").textContent = isMovementLevel
       ? "MOVIMENTO · INTERAÇÃO"
@@ -434,7 +516,9 @@ export class LabScene extends window.Phaser.Scene {
         ? "COLISÕES"
         : isTriggerLevel
           ? "TRIGGERS · SWITCHES"
-          : "OBJECT MANIPULATION";
+          : isPuzzleLevel
+            ? "PUZZLE LOGIC"
+            : "OBJECT MANIPULATION";
     document.querySelector("#action-button").hidden = !hasAction;
     document.querySelector("#action-help").hidden = !hasAction;
 
@@ -446,6 +530,11 @@ export class LabScene extends window.Phaser.Scene {
   }
 
   move(direction) {
+    if (this.level.key) {
+      this.movePuzzle(direction);
+      return;
+    }
+
     if (this.level.movableObject) {
       this.moveManipulableObject(direction);
       return;
@@ -486,6 +575,80 @@ export class LabScene extends window.Phaser.Scene {
     this.game.canvas.dataset.gridCol = String(destination.col);
     this.game.canvas.dataset.gridRow = String(destination.row);
     if (this.level.pressurePlate) this.refreshTriggerStates();
+    this.updateStatus();
+    this.animatePlayer(direction, destination);
+  }
+
+  movePuzzle(direction) {
+    if (this.puzzleComplete) {
+      this.setStatus("Puzzle resolvido! Seleciona o nível para jogar novamente.");
+      return;
+    }
+
+    const destination = moveOnGrid(
+      this.playerPosition,
+      direction,
+      this.level.width,
+      this.level.height
+    );
+    if (!destination) {
+      this.setStatus("O limite da grelha impede esse movimento.");
+      return;
+    }
+    if (isBlocked(destination, this.level.obstacles || [])) {
+      this.setStatus("Uma parede bloqueia esse caminho.");
+      return;
+    }
+
+    if (isOnCell(destination, this.level.door) && !this.doorUnlocked) {
+      const unlock = tryUnlockDoor(this.hasKey, this.doorUnlocked);
+      if (!unlock.doorUnlocked) {
+        this.setStatus("Porta trancada. Procura a chave.");
+        return;
+      }
+
+      this.hasKey = unlock.hasKey;
+      this.doorUnlocked = unlock.doorUnlocked;
+      this.recordMechanicEvent(
+        "puzzle:door-unlocked",
+        "porta destrancada",
+        { position: this.level.door }
+      );
+      this.drawPuzzleKey();
+      this.drawPuzzleDoor();
+      this.drawPuzzleExit();
+    }
+
+    if (isOnCell(destination, this.level.exit) && !this.doorUnlocked) {
+      this.setStatus("A saída está selada até abrires a porta.");
+      return;
+    }
+
+    this.playerPosition = destination;
+    this.game.canvas.dataset.gridCol = String(destination.col);
+    this.game.canvas.dataset.gridRow = String(destination.row);
+
+    const keyResult = tryCollectKey(destination, this.level.key, this.hasKey);
+    if (keyResult.collected) {
+      this.hasKey = keyResult.hasKey;
+      this.recordMechanicEvent(
+        "puzzle:key-collected",
+        "chave recolhida",
+        { position: this.level.key }
+      );
+      this.drawPuzzleKey();
+    }
+
+    if (isPuzzleComplete(destination, this.level.exit, this.doorUnlocked)) {
+      this.puzzleComplete = true;
+      this.recordMechanicEvent(
+        "puzzle:completed",
+        "puzzle resolvido",
+        { position: this.level.exit }
+      );
+      this.drawPuzzleExit();
+    }
+
     this.updateStatus();
     this.animatePlayer(direction, destination);
   }
@@ -542,6 +705,11 @@ export class LabScene extends window.Phaser.Scene {
   }
 
   interact() {
+    if (this.level.key) {
+      this.setStatus("Recolhe a chave e caminha até à porta.");
+      return;
+    }
+
     if (this.level.movableObject) {
       const result = tryToggleAdjacent(
         this.playerPosition,
@@ -608,6 +776,23 @@ export class LabScene extends window.Phaser.Scene {
   }
 
   updateStatus() {
+    if (this.level.key) {
+      const keyState = this.hasKey ? "NA MÃO" : this.doorUnlocked ? "USADA" : "NO MAPA";
+      const doorState = this.doorUnlocked ? "ABERTA" : "TRANCADA";
+      const exitState = this.puzzleComplete
+        ? "RESOLVIDA"
+        : this.doorUnlocked
+          ? "ATIVA"
+          : "SELADA";
+      const event = this.eventLog.length > 0
+        ? ` · Evento: ${this.eventLog[0]}`
+        : "";
+      this.setStatus(
+        `Chave ${keyState} · Porta ${doorState} · Saída ${exitState}${event}`
+      );
+      return;
+    }
+
     if (this.level.movableObject) {
       const { col, row } = this.objectPosition;
       const events = this.eventLog.length > 0

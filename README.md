@@ -37,6 +37,13 @@ O personagem usa o spritesheet fornecido (oito orientações, 32 × 32 px). As r
 - Para puxar, fica adjacente e prime `E` ou **Interagir** para agarrar. Ao mover-te, a caixa acompanha-te; prime novamente para a largar.
 - O estado agarrado e a posição atual da caixa são visíveis no HUD.
 
+## Level 05 — Puzzle Logic
+
+- Recolhe a chave na grelha inferior para destrancar a porta que atravessa a parede central.
+- A chave é consumida ao abrir a porta, que permanece aberta.
+- Alcança a saída na parte superior para concluir o puzzle; a saída fica selada até a porta ser aberta.
+- O HUD e o EventBus indicam recolha da chave, abertura da porta e conclusão.
+
 ## Assets guardados
 
 - `assets/characters/`: spritesheet PNG, metadados JSON e o ZIP original.
@@ -62,7 +69,7 @@ Com Node.js 20 ou superior:
 npm test
 ```
 
-Os testes usam o runner nativo `node:test` e cobrem movimento, limites, conversão isométrica, interação adjacente, colisões, eventos, triggers/portas e empurrar/puxar objetos.
+Os testes usam o runner nativo `node:test` e cobrem movimento, limites, conversão isométrica, interação adjacente, colisões, eventos, triggers/portas, empurrar/puxar e regras de chaves/portas/saída.
 
 ## Publicar no GitHub Pages
 
@@ -84,10 +91,12 @@ src/
   mechanics/collision.js
   mechanics/triggers.js
   mechanics/object-manipulation.js
+  mechanics/puzzle-logic.js
   levels/level-01.js
   levels/level-02.js
   levels/level-03.js
   levels/level-04.js
+  levels/level-05.js
   core/event-bus.js
   scenes/lab-scene.js
   main.js
@@ -99,6 +108,7 @@ docs/
   test-results/level-02.md
   test-results/level-03.md
   test-results/level-04.md
+  test-results/level-05.md
 ```
 
 Consultar [`docs/TEST_STRATEGY.md`](docs/TEST_STRATEGY.md) e [`docs/VERDICTS.md`](docs/VERDICTS.md) antes de alterar mecânicas já avaliadas.
