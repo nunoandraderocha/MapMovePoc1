@@ -3,10 +3,12 @@ import { gridToIsometric } from "../core/grid.js";
 import { isBlocked } from "../mechanics/collision.js";
 import { tryToggleAdjacent } from "../mechanics/interaction.js";
 import { moveOnGrid } from "../mechanics/movement.js";
+import { tryMoveMovableObject } from "../mechanics/object-manipulation.js";
 import { isOnCell, shouldDoorBeOpen } from "../mechanics/triggers.js";
 import { level01 } from "../levels/level-01.js";
 import { level02 } from "../levels/level-02.js";
 import { level03 } from "../levels/level-03.js";
+import { level04 } from "../levels/level-04.js";
 
 const VIEW = { width: 800, height: 530 };
 const TILE = { width: 118, height: 62 };
@@ -50,8 +52,14 @@ export class LabScene extends window.Phaser.Scene {
       ? level02
       : data.levelId === level03.id
         ? level03
-        : level01;
+        : data.levelId === level04.id
+          ? level04
+          : level01;
     this.playerPosition = { ...this.level.playerStart };
+    this.objectPosition = this.level.movableObject
+      ? { ...this.level.movableObject }
+      : null;
+    this.objectHeld = false;
     this.lampOn = false;
     this.switchOn = false;
     this.plateActive = false;
@@ -72,6 +80,7 @@ export class LabScene extends window.Phaser.Scene {
     this.drawBoard();
     if (this.level.lamp) this.createLamp();
     if (this.level.pressurePlate) this.createTriggerObjects();
+    if (this.level.movableObject) this.createMovableObject();
     this.createPlayer();
     this.updateLevelUI();
     this.updateStatus();
@@ -138,34 +147,52 @@ export class LabScene extends window.Phaser.Scene {
 
   drawObstacle(center) {
     const obstacle = this.add.graphics().setDepth(22);
+    this.drawCrate(obstacle, center);
+  }
+
+  drawCrate(graphic, center, held = false) {
+    graphic.clear();
     const x = center.x;
     const y = center.y - 7;
 
-    obstacle.fillStyle(0x263933, 0.35);
-    obstacle.fillEllipse(x, y + 26, 42, 13);
-    obstacle.fillStyle(0x594638, 1);
-    obstacle.fillPoints([
+    graphic.fillStyle(0x263933, 0.35);
+    graphic.fillEllipse(x, y + 26, 42, 13);
+    graphic.fillStyle(held ? 0x59402f : 0x594638, 1);
+    graphic.fillPoints([
       { x: x - 19, y: y - 5 }, { x, y: y + 5 },
       { x, y: y + 26 }, { x: x - 19, y: y + 16 }
     ], true);
-    obstacle.fillStyle(0x785a40, 1);
-    obstacle.fillPoints([
+    graphic.fillStyle(held ? 0x91663d : 0x785a40, 1);
+    graphic.fillPoints([
       { x, y: y + 5 }, { x: x + 19, y: y - 5 },
       { x: x + 19, y: y + 16 }, { x, y: y + 26 }
     ], true);
-    obstacle.fillStyle(0xa17a4f, 1);
-    obstacle.fillPoints([
+    graphic.fillStyle(held ? 0xc49b5b : 0xa17a4f, 1);
+    graphic.fillPoints([
       { x: x - 19, y: y - 5 }, { x, y: y - 16 },
       { x: x + 19, y: y - 5 }, { x, y: y + 5 }
     ], true);
-    obstacle.lineStyle(2, 0x3f3c32, 0.9);
-    obstacle.strokePoints([
+    graphic.lineStyle(2, held ? 0xffdb8a : 0x3f3c32, 0.9);
+    graphic.strokePoints([
       { x: x - 19, y: y - 5 }, { x, y: y - 16 },
       { x: x + 19, y: y - 5 }, { x: x + 19, y: y + 16 },
       { x, y: y + 26 }, { x: x - 19, y: y + 16 }
     ], true);
-    obstacle.lineStyle(2, 0xb28a5a, 0.9);
-    obstacle.lineBetween(x - 10, y, x + 8, y + 9);
+    graphic.lineStyle(2, 0xb28a5a, 0.9);
+    graphic.lineBetween(x - 10, y, x + 8, y + 9);
+  }
+
+  createMovableObject() {
+    this.movableObjectGraphic = this.add.graphics().setDepth(22);
+    this.drawMovableObject();
+  }
+
+  drawMovableObject() {
+    this.drawCrate(
+      this.movableObjectGraphic,
+      this.toScreen(this.objectPosition),
+      this.objectHeld
+    );
   }
 
   createTriggerObjects() {
@@ -389,20 +416,25 @@ export class LabScene extends window.Phaser.Scene {
   updateLevelUI() {
     const isMovementLevel = this.level.id === level01.id;
     const isCollisionLevel = this.level.id === level02.id;
-    const hasAction = Boolean(this.level.lamp || this.level.switch);
+    const isTriggerLevel = this.level.id === level03.id;
+    const hasAction = Boolean(this.level.lamp || this.level.switch || this.level.movableObject);
     document.querySelector("#page-title").textContent = this.level.title;
     document.title = `MapMovePoc1 — ${this.level.title}`;
     document.querySelector("#level-intro").textContent = isMovementLevel
       ? "Explora a grelha e acende o candeeiro."
       : isCollisionLevel
         ? "Encontra caminho entre as caixas sem sair da grelha."
-        : "Pisa na placa ou alterna o interruptor junto à porta.";
+        : isTriggerLevel
+          ? "Pisa na placa ou alterna o interruptor junto à porta."
+          : "Empurra a caixa ou agarra-a para a puxar.";
     document.querySelector("#game-panel").setAttribute("aria-label", `Jogo ${this.level.title}`);
     document.querySelector("#level-name").textContent = isMovementLevel
       ? "MOVIMENTO · INTERAÇÃO"
       : isCollisionLevel
         ? "COLISÕES"
-        : "TRIGGERS · SWITCHES";
+        : isTriggerLevel
+          ? "TRIGGERS · SWITCHES"
+          : "OBJECT MANIPULATION";
     document.querySelector("#action-button").hidden = !hasAction;
     document.querySelector("#action-help").hidden = !hasAction;
 
@@ -414,6 +446,11 @@ export class LabScene extends window.Phaser.Scene {
   }
 
   move(direction) {
+    if (this.level.movableObject) {
+      this.moveManipulableObject(direction);
+      return;
+    }
+
     const destination = moveOnGrid(
       this.playerPosition,
       direction,
@@ -450,6 +487,48 @@ export class LabScene extends window.Phaser.Scene {
     this.game.canvas.dataset.gridRow = String(destination.row);
     if (this.level.pressurePlate) this.refreshTriggerStates();
     this.updateStatus();
+    this.animatePlayer(direction, destination);
+  }
+
+  moveManipulableObject(direction) {
+    const result = tryMoveMovableObject({
+      playerPosition: this.playerPosition,
+      objectPosition: this.objectPosition,
+      direction,
+      width: this.level.width,
+      height: this.level.height,
+      obstacles: this.level.obstacles || [],
+      objectHeld: this.objectHeld
+    });
+
+    if (result.blockedBy) {
+      const messages = {
+        "player-boundary": "O limite da grelha impede esse movimento.",
+        "player-obstacle": "Uma caixa bloqueia esse caminho.",
+        "object-boundary": "A caixa não pode sair dos limites da grelha.",
+        "object-obstacle": "A caixa não pode atravessar um obstáculo."
+      };
+      this.setStatus(messages[result.blockedBy]);
+      return;
+    }
+
+    this.playerPosition = result.playerPosition;
+    this.objectPosition = result.objectPosition;
+    this.game.canvas.dataset.gridCol = String(this.playerPosition.col);
+    this.game.canvas.dataset.gridRow = String(this.playerPosition.row);
+    if (result.objectMoved) {
+      this.recordMechanicEvent(
+        "object:moved",
+        "caixa movida",
+        { position: this.objectPosition }
+      );
+      this.drawMovableObject();
+    }
+    this.updateStatus();
+    this.animatePlayer(direction, this.playerPosition);
+  }
+
+  animatePlayer(direction, destination) {
     this.tweens.killTweensOf(this.player);
     this.player.setFrame(FACING_FRAME[direction]);
     const point = this.toScreen(destination);
@@ -463,6 +542,28 @@ export class LabScene extends window.Phaser.Scene {
   }
 
   interact() {
+    if (this.level.movableObject) {
+      const result = tryToggleAdjacent(
+        this.playerPosition,
+        this.objectPosition,
+        this.objectHeld
+      );
+      if (!result.interacted) {
+        this.setStatus("Aproxima-te da caixa para a agarrar.");
+        return;
+      }
+
+      this.objectHeld = result.isOn;
+      this.recordMechanicEvent(
+        this.objectHeld ? "object:grabbed" : "object:released",
+        this.objectHeld ? "caixa agarrada" : "caixa largada",
+        { position: this.objectPosition }
+      );
+      this.drawMovableObject();
+      this.updateStatus();
+      return;
+    }
+
     if (this.level.switch) {
       const result = tryToggleAdjacent(
         this.playerPosition,
@@ -507,6 +608,17 @@ export class LabScene extends window.Phaser.Scene {
   }
 
   updateStatus() {
+    if (this.level.movableObject) {
+      const { col, row } = this.objectPosition;
+      const events = this.eventLog.length > 0
+        ? ` · Evento: ${this.eventLog[0]}`
+        : "";
+      this.setStatus(
+        `Caixa ${col + 1}, ${row + 1} · ${this.objectHeld ? "AGARRADA" : "SOLTA"}${events}`
+      );
+      return;
+    }
+
     if (this.level.pressurePlate) {
       const events = this.eventLog.length > 0
         ? ` · Eventos: ${this.eventLog.join(", ")}`

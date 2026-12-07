@@ -12,6 +12,7 @@ Use the built-in Node.js `node:test` runner (`npm test`) for deterministic game 
 | Collision | Occupied cells block entry; clear neighboring cells remain walkable |
 | Level selection | Verify selected config loads and existing levels can be reselected |
 | Triggers/switches | Plate occupancy, switch state, door open/close rule, event delivery and unsubscribe |
+| Object manipulation | Push, pull, grab/release state, boundaries, and blocked object movement |
 
 Keep mechanics pure where practical so their verdicts do not depend on rendering or animation timing. Do not remove tests protecting an accepted verdict without recording why.
 
@@ -26,6 +27,7 @@ For each new level, validate in a desktop browser and on a touch device or mobil
 5. Toggle the lamp on and off and confirm its light/state is visually clear.
 6. Check browser console for runtime errors.
 7. On Level 03, verify that the plate opens the door only while occupied, the adjacent switch toggles it, the closed door blocks movement, and events/status reflect state changes.
+8. On Level 04, push the crate, grab it from an adjacent tile and pull it, release it, and confirm neither it nor the player can move through the map boundary.
 
 Record manual checks separately from automated test results. Never report manual validation as passed unless it was actually performed.
 

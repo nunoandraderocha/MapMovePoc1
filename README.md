@@ -30,6 +30,13 @@ O personagem usa o spritesheet fornecido (oito orientações, 32 × 32 px). As r
 - Interação com o interruptor apenas a partir de uma quadrícula adjacente.
 - A mecânica publica eventos de ativação/libertação da placa, alternância do interruptor e abertura/fecho da porta.
 
+## Level 04 — Object Manipulation
+
+- Mapa isométrico de 5 × 5 quadrículas com uma caixa móvel.
+- Empurra a caixa ao caminhar contra ela; os limites da grelha impedem que seja empurrada para fora.
+- Para puxar, fica adjacente e prime `E` ou **Interagir** para agarrar. Ao mover-te, a caixa acompanha-te; prime novamente para a largar.
+- O estado agarrado e a posição atual da caixa são visíveis no HUD.
+
 ## Assets guardados
 
 - `assets/characters/`: spritesheet PNG, metadados JSON e o ZIP original.
@@ -55,7 +62,7 @@ Com Node.js 20 ou superior:
 npm test
 ```
 
-Os testes usam o runner nativo `node:test` e cobrem movimento, limites, conversão isométrica, interação adjacente, colisões, eventos e regras de triggers/portas.
+Os testes usam o runner nativo `node:test` e cobrem movimento, limites, conversão isométrica, interação adjacente, colisões, eventos, triggers/portas e empurrar/puxar objetos.
 
 ## Publicar no GitHub Pages
 
@@ -76,9 +83,11 @@ src/
   mechanics/interaction.js
   mechanics/collision.js
   mechanics/triggers.js
+  mechanics/object-manipulation.js
   levels/level-01.js
   levels/level-02.js
   levels/level-03.js
+  levels/level-04.js
   core/event-bus.js
   scenes/lab-scene.js
   main.js
@@ -89,6 +98,7 @@ docs/
   test-results/level-01.md
   test-results/level-02.md
   test-results/level-03.md
+  test-results/level-04.md
 ```
 
 Consultar [`docs/TEST_STRATEGY.md`](docs/TEST_STRATEGY.md) e [`docs/VERDICTS.md`](docs/VERDICTS.md) antes de alterar mecânicas já avaliadas.
