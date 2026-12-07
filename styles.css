@@ -40,6 +40,10 @@ button {
   touch-action: none;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 .lab {
   width: min(100%, 620px);
   margin: auto;
@@ -89,6 +93,7 @@ h1 {
   min-height: 36px;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   padding: 0 15px;
   color: #d7ddc9;
   font-size: 9px;
@@ -96,10 +101,36 @@ h1 {
   letter-spacing: 0.13em;
 }
 
-.level-bar > span:first-child {
+.level-label {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 7px;
+}
+
+.level-tabs {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 3px;
+}
+
+.level-tabs button {
+  min-width: 27px;
+  height: 23px;
+  padding: 0 5px;
+  border: 1px solid rgba(225, 233, 215, 0.13);
+  border-radius: 6px;
+  background: #293a40;
+  color: #a9b5b2;
+  cursor: pointer;
+  font-size: 9px;
+  font-weight: 900;
+}
+
+.level-tabs button.active {
+  border-color: rgba(235, 190, 118, 0.55);
+  background: #8c6440;
+  color: #fff0d4;
 }
 
 .level-dot {
@@ -111,6 +142,9 @@ h1 {
 }
 
 .level-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: #849795;
   font-size: 8px;
 }
@@ -260,6 +294,20 @@ kbd {
     min-width: 128px;
   }
 
+  .level-bar {
+    gap: 5px;
+    padding: 0 10px;
+  }
+
+  .level-label {
+    gap: 5px;
+    font-size: 8px;
+  }
+
+  .level-name {
+    font-size: 7px;
+  }
+
   .help {
     gap: 9px;
     font-size: 9px;
@@ -288,7 +336,7 @@ kbd {
       "help controls";
     align-content: center;
     column-gap: 14px;
-    row-gap: 6px;
+    row-gap: 5px;
   }
 
   .heading {

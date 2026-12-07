@@ -10,6 +10,8 @@
 
 `npm test` — **PASS**, 8 tests passed, 0 failed. JavaScript syntax checks and `git diff --check` also passed.
 
+After adding Level 02, the full suite was rerun: **PASS**, 10 tests passed, 0 failed. Browser regression confirmed Level 01 can still be selected and its interaction control returns.
+
 ### Manual results
 
 | Check | Result |

@@ -9,7 +9,8 @@ Use the built-in Node.js `node:test` runner (`npm test`) for deterministic game 
 | Grid | Valid cell bounds and isometric projection |
 | Movement | Each direction, one-cell movement, edge blocking, invalid input |
 | Interaction | Orthogonal adjacency, diagonal/distant rejection, toggle and unchanged state |
-| Level manager | Add tests when level loading/transitions are implemented |
+| Collision | Occupied cells block entry; clear neighboring cells remain walkable |
+| Level selection | Verify selected config loads and existing levels can be reselected |
 | Collision/puzzles | Add focused tests with the mechanics that introduce them |
 
 Keep mechanics pure where practical so their verdicts do not depend on rendering or animation timing. Do not remove tests protecting an accepted verdict without recording why.
@@ -20,9 +21,10 @@ For each new level, validate in a desktop browser and on a touch device or mobil
 
 1. Confirm layout fits portrait and landscape without page scrolling.
 2. Move using keyboard and each touch direction; confirm one tile per input and no movement through the edge.
-3. Try interacting from a distant/diagonal tile, then from an adjacent tile.
-4. Toggle the lamp on and off and confirm its light/state is visually clear.
-5. Check browser console for runtime errors.
+3. Check that collision obstacles are visible and cannot be entered; clear tiles remain walkable.
+4. For interactive levels, try interacting from a distant/diagonal tile, then from an adjacent tile.
+5. Toggle the lamp on and off and confirm its light/state is visually clear.
+6. Check browser console for runtime errors.
 
 Record manual checks separately from automated test results. Never report manual validation as passed unless it was actually performed.
 

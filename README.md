@@ -1,6 +1,6 @@
 # MapMovePoc1 — Game Mechanics Lab
 
-Laboratório web de mecânicas de videojogos. Cada nível é um teste pequeno e independente; o primeiro explora movimento numa grelha, orientação e interação contextual.
+Laboratório web de mecânicas de videojogos. Cada nível é um teste pequeno e independente, selecionável no próprio jogo.
 
 ## Level 01 — Movement & Interaction
 
@@ -12,6 +12,15 @@ Laboratório web de mecânicas de videojogos. Cada nível é um teste pequeno e 
 - Phaser 4.2.1 carregado por CDN; JavaScript ES modules, HTML e CSS, sem build.
 
 O personagem usa o spritesheet fornecido (oito orientações, 32 × 32 px). As regras de movimento e interação são independentes da arte.
+
+## Level 02 — Collisions
+
+- Mapa isométrico de 5 × 5 quadrículas.
+- Caixas ocupam quadrículas sólidas e bloqueiam o movimento.
+- Limites da grelha também bloqueiam o personagem.
+- O HUD mostra a posição atual para facilitar a verificação da mecânica.
+- Teclado e D-pad mantêm os mesmos controlos do primeiro nível.
+- A barra do jogo permite alternar entre níveis sem recarregar a página.
 
 ## Assets guardados
 
@@ -38,7 +47,7 @@ Com Node.js 20 ou superior:
 npm test
 ```
 
-Os testes usam o runner nativo `node:test` e cobrem movimento, limites, conversão para coordenadas isométricas e interação adjacente.
+Os testes usam o runner nativo `node:test` e cobrem movimento, limites, conversão isométrica, interação adjacente e colisões.
 
 ## Publicar no GitHub Pages
 
@@ -57,7 +66,9 @@ src/
   core/grid.js
   mechanics/movement.js
   mechanics/interaction.js
+  mechanics/collision.js
   levels/level-01.js
+  levels/level-02.js
   scenes/lab-scene.js
   main.js
 tests/
@@ -65,6 +76,7 @@ docs/
   TEST_STRATEGY.md
   VERDICTS.md
   test-results/level-01.md
+  test-results/level-02.md
 ```
 
 Consultar [`docs/TEST_STRATEGY.md`](docs/TEST_STRATEGY.md) e [`docs/VERDICTS.md`](docs/VERDICTS.md) antes de alterar mecânicas já avaliadas.
