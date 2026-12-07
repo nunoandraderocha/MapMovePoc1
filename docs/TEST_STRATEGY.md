@@ -14,6 +14,7 @@ Use the built-in Node.js `node:test` runner (`npm test`) for deterministic game 
 | Triggers/switches | Plate occupancy, switch state, door open/close rule, event delivery and unsubscribe |
 | Object manipulation | Push, pull, grab/release state, boundaries, and blocked object movement |
 | Puzzle logic | Key pickup and use, locked/unlocked door, wall crossing, and completion conditions |
+| Object interactions | Fridge pickup, timed stove cooking, burn timing, cooked-item pickup, and delivery |
 
 Keep mechanics pure where practical so their verdicts do not depend on rendering or animation timing. Do not remove tests protecting an accepted verdict without recording why.
 

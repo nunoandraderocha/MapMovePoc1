@@ -12,19 +12,30 @@ import {
   tryUnlockDoor
 } from "../mechanics/puzzle-logic.js";
 import { isOnCell, shouldDoorBeOpen } from "../mechanics/triggers.js";
+import { areAdjacent } from "../mechanics/interaction.js";
+import {
+  deliverCookedSteak,
+  getBurnSecondsRemaining,
+  getCookingPhase,
+  getCookingSecondsRemaining,
+  pickUpCookedSteak,
+  placeOnStove,
+  takeRawSteak
+} from "../mechanics/cooking.js";
 import { level01 } from "../levels/level-01.js";
 import { level02 } from "../levels/level-02.js";
 import { level03 } from "../levels/level-03.js";
 import { level04 } from "../levels/level-04.js";
 import { level05 } from "../levels/level-05.js";
 import { level06 } from "../levels/level-06.js";
+import { level07 } from "../levels/level-07.js";
 
 const VIEW = { width: 800, height: 530 };
 const TILE = { width: 118, height: 62 };
 const ORIGIN = { x: VIEW.width / 2, y: 112 };
 const FACING_FRAME = { up: 3, right: 1, down: 7, left: 5 };
 const LEVEL_BY_ID = new Map(
-  [level01, level02, level03, level04, level05, level06].map((level) => [level.id, level])
+  [level01, level02, level03, level04, level05, level06, level07].map((level) => [level.id, level])
 );
 
 export class LabScene extends window.Phaser.Scene {
@@ -80,6 +91,10 @@ export class LabScene extends window.Phaser.Scene {
     this.hasKey2 = false;
     this.door1Unlocked = false;
     this.door2Unlocked = false;
+    this.inventory = null;
+    this.stoveState = "idle";
+    this.cookingStartedAt = null;
+    this.delivered = false;
     this.eventLog = [];
   }
 
@@ -96,6 +111,7 @@ export class LabScene extends window.Phaser.Scene {
     this.drawBoard();
     if (this.level.lamp) this.createLamp();
     if (this.level.lamps) this.createChallengeObjects();
+    if (this.level.fridge) this.createCookingObjects();
     if (this.level.pressurePlate) this.createTriggerObjects();
     if (this.level.movableObject) this.createMovableObject();
     if (this.level.key) this.createPuzzleObjects();
@@ -366,6 +382,138 @@ export class LabScene extends window.Phaser.Scene {
     this.challengeExitGraphic.fillPoints(this.diamond(exit.x, exit.y - 1, 0.42), true);
   }
 
+  createCookingObjects() {
+    this.fridgeGraphic = this.add.graphics().setDepth(24);
+    this.stoveGraphic = this.add.graphics().setDepth(24);
+    this.eaterGraphic = this.add.graphics().setDepth(24);
+    this.inventoryGraphic = this.add.graphics().setDepth(35);
+    this.stoveTimerText = this.add.text(0, 0, "", {
+      fontFamily: "Trebuchet MS",
+      fontSize: "18px",
+      fontStyle: "bold",
+      color: "#fff0d4",
+      backgroundColor: "#26342e",
+      padding: { x: 6, y: 3 }
+    }).setOrigin(0.5).setDepth(36);
+    this.drawCookingObjects();
+
+    this.time.addEvent({
+      delay: 250,
+      loop: true,
+      callback: () => {
+        if (this.level.fridge && this.cookingStartedAt !== null) {
+          const previousState = this.stoveState;
+          const phase = getCookingPhase(this.cookingStartedAt, Date.now());
+          if (phase !== previousState) {
+            this.stoveState = phase;
+            if (phase === "cooked") {
+              this.recordMechanicEvent(
+                "cooking:ready",
+                "bife cozinhado",
+                { position: this.level.stove }
+              );
+            } else if (phase === "burned") {
+              this.recordMechanicEvent(
+                "cooking:burned",
+                "bife queimado",
+                { position: this.level.stove }
+              );
+            }
+          }
+          this.drawCookingObjects();
+          this.updateStatus();
+        }
+      }
+    });
+  }
+
+  drawCookingObjects() {
+    const fridge = this.toScreen(this.level.fridge);
+    this.fridgeGraphic.clear();
+    this.fridgeGraphic.fillStyle(0x263933, 0.35);
+    this.fridgeGraphic.fillEllipse(fridge.x, fridge.y + 20, 44, 13);
+    this.fridgeGraphic.fillStyle(0xa9bdb3, 1);
+    this.fridgeGraphic.fillRect(fridge.x - 17, fridge.y - 37, 34, 55);
+    this.fridgeGraphic.lineStyle(2, 0x5f7770, 1);
+    this.fridgeGraphic.strokeRect(fridge.x - 17, fridge.y - 37, 34, 55);
+    this.fridgeGraphic.lineBetween(fridge.x, fridge.y - 37, fridge.x, fridge.y + 18);
+    this.fridgeGraphic.fillStyle(0x536760, 1);
+    this.fridgeGraphic.fillRect(fridge.x - 13, fridge.y - 4, 3, 11);
+
+    const stove = this.toScreen(this.level.stove);
+    this.stoveGraphic.clear();
+    this.stoveGraphic.fillStyle(0x263933, 0.35);
+    this.stoveGraphic.fillEllipse(stove.x, stove.y + 21, 48, 13);
+    this.stoveGraphic.fillStyle(0x5a6260, 1);
+    this.stoveGraphic.fillRect(stove.x - 22, stove.y - 16, 44, 34);
+    this.stoveGraphic.fillStyle(0x8b5b43, 1);
+    this.stoveGraphic.fillRect(stove.x - 15, stove.y - 28, 30, 8);
+    this.stoveGraphic.fillStyle(this.stoveState === "cooking" ? 0xff8c43 : 0x4d4034, 1);
+    this.stoveGraphic.fillCircle(stove.x - 8, stove.y - 10, 5);
+    this.stoveGraphic.fillStyle(this.stoveState === "cooked" ? 0x9bc384 : 0x4d4034, 1);
+    this.stoveGraphic.fillCircle(stove.x + 8, stove.y - 10, 5);
+    if (this.stoveState === "cooking" || this.stoveState === "cooked" || this.stoveState === "burned") {
+      this.stoveGraphic.fillStyle(
+        this.stoveState === "burned"
+          ? 0x3b302b
+          : this.stoveState === "cooked"
+            ? 0xb97443
+            : 0x9d5f3a,
+        1
+      );
+      this.stoveGraphic.fillEllipse(stove.x, stove.y - 31, 26, 8);
+    }
+
+    if (this.cookingStartedAt !== null) {
+      const seconds = getBurnSecondsRemaining(this.cookingStartedAt, Date.now());
+      const phase = getCookingPhase(this.cookingStartedAt, Date.now());
+      if (phase === "cooking") {
+        this.stoveTimerText.setText(`${seconds}s`);
+        this.stoveTimerText.setColor("#fff0d4");
+      } else if (phase === "cooked") {
+        this.stoveTimerText.setText(`PRONTO ${seconds}s`);
+        this.stoveTimerText.setColor("#c8e89c");
+      } else if (phase === "burned") {
+        this.stoveTimerText.setText("QUEIMADO");
+        this.stoveTimerText.setColor("#ff9a7a");
+      }
+      this.stoveTimerText.setPosition(stove.x, stove.y - 68);
+    } else {
+      this.stoveTimerText.setText("");
+    }
+
+    const eater = this.toScreen(this.level.eater);
+    this.eaterGraphic.clear();
+    this.eaterGraphic.fillStyle(0x263933, 0.35);
+    this.eaterGraphic.fillEllipse(eater.x, eater.y + 21, 46, 14);
+    this.eaterGraphic.fillStyle(0x664a37, 1);
+    this.eaterGraphic.fillCircle(eater.x, eater.y - 18, 14);
+    this.eaterGraphic.fillStyle(0x3d3028, 1);
+    this.eaterGraphic.fillRect(eater.x - 13, eater.y + 1, 26, 24);
+    this.eaterGraphic.fillStyle(0xe7b766, 1);
+    this.eaterGraphic.fillCircle(eater.x - 5, eater.y - 20, 2);
+    this.eaterGraphic.fillCircle(eater.x + 5, eater.y - 20, 2);
+
+    this.inventoryGraphic.clear();
+    if (this.inventory === "raw") {
+      this.inventoryGraphic.fillStyle(0xb96f61, 1);
+      this.inventoryGraphic.fillEllipse(
+        this.player ? this.player.x : fridge.x,
+        this.player ? this.player.y - 42 : fridge.y - 42,
+        18,
+        8
+      );
+    } else if (this.inventory === "cooked") {
+      this.inventoryGraphic.fillStyle(0xb97443, 1);
+      this.inventoryGraphic.fillEllipse(
+        this.player ? this.player.x : fridge.x,
+        this.player ? this.player.y - 42 : fridge.y - 42,
+        18,
+        8
+      );
+    }
+  }
+
   createTriggerObjects() {
     this.pressurePlateGraphic = this.add.graphics().setDepth(18);
     this.switchGraphic = this.add.graphics().setDepth(21);
@@ -590,7 +738,8 @@ export class LabScene extends window.Phaser.Scene {
     const isTriggerLevel = this.level.id === level03.id;
     const isPuzzleLevel = this.level.id === level05.id;
     const isChallengeLevel = this.level.id === level06.id;
-    const hasAction = Boolean(this.level.lamp || this.level.lamps || this.level.switch || this.level.movableObject);
+    const isCookingLevel = this.level.id === level07.id;
+    const hasAction = Boolean(this.level.lamp || this.level.lamps || this.level.fridge || this.level.switch || this.level.movableObject);
     document.querySelector("#page-title").textContent = this.level.title;
     document.title = `MapMovePoc1 — ${this.level.title}`;
     document.querySelector("#level-intro").textContent = isMovementLevel
@@ -603,7 +752,9 @@ export class LabScene extends window.Phaser.Scene {
             ? "Recolhe a chave, abre a porta e alcança a saída."
             : isChallengeLevel
               ? "Liga as três lâmpadas, move a caixa, encontra as duas chaves e abre as portas."
-              : "Empurra a caixa ou agarra-a para a puxar.";
+              : isCookingLevel
+                ? "Recolhe o bife, cozinha-o 10 segundos e entrega-o ao comilão."
+                : "Empurra a caixa ou agarra-a para a puxar.";
     document.querySelector("#game-panel").setAttribute("aria-label", `Jogo ${this.level.title}`);
     document.querySelector("#level-name").textContent = isMovementLevel
       ? "MOVIMENTO · INTERAÇÃO"
@@ -615,7 +766,9 @@ export class LabScene extends window.Phaser.Scene {
             ? "PUZZLE LOGIC"
             : isChallengeLevel
               ? "DESAFIO FINAL"
-              : "OBJECT MANIPULATION";
+              : isCookingLevel
+                ? "COZINHA INTERATIVA"
+                : "OBJECT MANIPULATION";
     document.querySelector("#action-button").hidden = !hasAction;
     document.querySelector("#action-help").hidden = !hasAction;
 
@@ -627,6 +780,11 @@ export class LabScene extends window.Phaser.Scene {
   }
 
   move(direction) {
+    if (this.level.fridge) {
+      this.moveCooking(direction);
+      return;
+    }
+
     if (this.level.lamps) {
       this.moveChallenge(direction);
       return;
@@ -920,6 +1078,45 @@ export class LabScene extends window.Phaser.Scene {
     this.animatePlayer(direction, this.playerPosition);
   }
 
+  moveCooking(direction) {
+    if (this.delivered) {
+      this.setStatus("Bife entregue! Volta a selecionar o nível para repetir.");
+      return;
+    }
+
+    const destination = moveOnGrid(
+      this.playerPosition,
+      direction,
+      this.level.width,
+      this.level.height
+    );
+    if (!destination) {
+      this.setStatus("O limite da grelha impede esse movimento.");
+      return;
+    }
+    if (isBlocked(destination, this.level.obstacles || [])) {
+      this.setStatus("Uma parede bloqueia esse caminho.");
+      return;
+    }
+
+    const occupiedObjects = [
+      this.level.fridge,
+      this.level.stove,
+      this.level.eater
+    ];
+    if (occupiedObjects.some((object) => isOnCell(destination, object))) {
+      this.setStatus("Este objeto ocupa a quadrícula; interage ao lado dele.");
+      return;
+    }
+
+    this.playerPosition = destination;
+    this.game.canvas.dataset.gridCol = String(destination.col);
+    this.game.canvas.dataset.gridRow = String(destination.row);
+    this.drawCookingObjects();
+    this.updateStatus();
+    this.animatePlayer(direction, destination);
+  }
+
   animatePlayer(direction, destination) {
     this.tweens.killTweensOf(this.player);
     this.player.setFrame(FACING_FRAME[direction]);
@@ -929,11 +1126,118 @@ export class LabScene extends window.Phaser.Scene {
       x: point.x,
       y: point.y - 8,
       duration: 170,
-      ease: "Sine.easeOut"
+      ease: "Sine.easeOut",
+      onComplete: () => {
+        if (this.level.fridge) this.drawCookingObjects();
+      }
     });
   }
 
   interact() {
+    if (this.level.fridge) {
+      if (areAdjacent(this.playerPosition, this.level.fridge)
+        && !areAdjacent(this.playerPosition, this.level.stove)
+        && !areAdjacent(this.playerPosition, this.level.eater)) {
+        const result = takeRawSteak(this.inventory);
+        if (!result.interacted) {
+          this.setStatus("Tens já um item na mão. Leva-o ao fogão.");
+          return;
+        }
+        this.inventory = result.inventory;
+        this.recordMechanicEvent(
+          "cooking:steak-taken",
+          "bife recolhido",
+          { position: this.level.fridge }
+        );
+        this.drawCookingObjects();
+        this.updateStatus();
+        return;
+      }
+
+      if (areAdjacent(this.playerPosition, this.level.stove)) {
+        if (this.stoveState === "burned") {
+          this.stoveState = "idle";
+          this.cookingStartedAt = null;
+          this.recordMechanicEvent(
+            "cooking:burned-removed",
+            "bife queimado retirado",
+            { position: this.level.stove }
+          );
+          this.drawCookingObjects();
+          this.updateStatus();
+          return;
+        }
+
+        if (this.stoveState === "cooked") {
+          const result = pickUpCookedSteak(this.inventory, this.stoveState);
+          if (!result.interacted) {
+            this.setStatus("Leva o prato cozinhado ao comilão.");
+            return;
+          }
+          this.inventory = result.inventory;
+          this.stoveState = result.stoveState;
+          this.cookingStartedAt = null;
+          this.recordMechanicEvent(
+            "cooking:steak-picked",
+            "bife cozinhado recolhido",
+            { position: this.level.stove }
+          );
+          this.drawCookingObjects();
+          this.updateStatus();
+          return;
+        }
+
+        const result = placeOnStove(this.inventory, this.stoveState);
+        if (!result.interacted) {
+          this.setStatus(
+            this.stoveState === "cooking"
+              ? "O fogão está a cozinhar."
+              : this.inventory === "cooked"
+                ? "Leva o bife cozinhado ao comilão."
+                : "Recolhe primeiro um bife no frigorífico."
+          );
+          return;
+        }
+        this.inventory = result.inventory;
+        this.stoveState = result.stoveState;
+        this.cookingStartedAt = Date.now();
+        this.recordMechanicEvent(
+          "cooking:started",
+          "fogão começou a cozinhar",
+          { position: this.level.stove, durationMs: 10000 }
+        );
+        this.drawCookingObjects();
+        this.updateStatus();
+        return;
+      }
+
+      if (areAdjacent(this.playerPosition, this.level.eater)) {
+        const result = deliverCookedSteak(this.inventory, this.delivered);
+        if (!result.delivered) {
+          this.setStatus(
+            this.inventory === "raw"
+              ? "O comilão não aceita o bife cru."
+              : "O comilão espera por um bife cozinhado."
+          );
+          return;
+        }
+        this.inventory = result.inventory;
+        this.delivered = true;
+        this.puzzleComplete = true;
+        this.recordMechanicEvent(
+          "cooking:delivered",
+          "bife entregue ao comilão",
+          { position: this.level.eater }
+        );
+        this.drawCookingObjects();
+        this.updateStatus();
+        return;
+      }
+
+      this.setStatus("Aproxima-te do frigorífico, do fogão ou do comilão.");
+      return;
+    }
+
     if (this.level.lamps) {
       for (let index = 0; index < this.level.lamps.length; index += 1) {
         const lamp = this.level.lamps[index];
@@ -1057,6 +1361,37 @@ export class LabScene extends window.Phaser.Scene {
   }
 
   updateStatus() {
+    if (this.level.fridge) {
+      const itemState = this.inventory === "raw"
+        ? "BIFE CRU"
+        : this.inventory === "cooked"
+          ? "BIFE COZINHADO"
+          : "SEM ITEM";
+      let stoveState = "VAZIO";
+      if (this.stoveState === "cooking") {
+        const remaining = getCookingSecondsRemaining(
+          this.cookingStartedAt,
+          Date.now()
+        );
+        stoveState = `COZINHAR ${remaining}s`;
+      } else if (this.stoveState === "cooked") {
+        const remaining = getBurnSecondsRemaining(
+          this.cookingStartedAt,
+          Date.now()
+        );
+        stoveState = `PRONTO ${remaining}s`;
+      } else if (this.stoveState === "burned") {
+        stoveState = "QUEIMADO";
+      }
+      const event = this.eventLog.length > 0
+        ? ` · Evento: ${this.eventLog[0]}`
+        : "";
+      this.setStatus(
+        `Inventário ${itemState} · Fogão ${stoveState} · Comilão ${this.delivered ? "SATISFEITO" : "COM FOME"}${event}`
+      );
+      return;
+    }
+
     if (this.level.lamps) {
       const litCount = this.challengeLampStates.filter(Boolean).length;
       const events = this.eventLog.length > 0

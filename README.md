@@ -53,6 +53,16 @@ O personagem usa o spritesheet fornecido (oito orientações, 32 × 32 px). As r
 - A segunda porta exige as duas chaves e conduz à saída.
 - O HUD indica lâmpadas acesas, portas, chaves e eventos.
 
+## Level 07 — Cozinha Interativa
+
+- Mapa isométrico de 7 × 7 quadrículas com frigorífico, fogão e comilão.
+- Recolhe um bife cru junto ao frigorífico.
+- Coloca o bife no fogão e aguarda 10 segundos.
+- O fogão mostra um contador durante a preparação e a janela de recolha.
+- Recolhe o bife cozinhado antes de 15 segundos; depois disso ele queima.
+- Entrega o bife cozinhado junto ao comilão.
+- O HUD mostra inventário, estado do fogão, entrega e eventos.
+
 ## Assets guardados
 
 - `assets/characters/`: spritesheet PNG, metadados JSON e o ZIP original.
