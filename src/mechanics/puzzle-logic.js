@@ -20,3 +20,11 @@ export function tryUnlockDoor(hasKey, doorUnlocked) {
 export function isPuzzleComplete(playerPosition, exitPosition, doorUnlocked) {
   return doorUnlocked && isSameCell(playerPosition, exitPosition);
 }
+
+export function areAllLampsOn(lampStates) {
+  return lampStates.length > 0 && lampStates.every(Boolean);
+}
+
+export function canUnlockFinalDoor(hasKey1, hasKey2) {
+  return Boolean(hasKey1 && hasKey2);
+}

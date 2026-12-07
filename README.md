@@ -44,6 +44,15 @@ O personagem usa o spritesheet fornecido (oito orientações, 32 × 32 px). As r
 - Alcança a saída na parte superior para concluir o puzzle; a saída fica selada até a porta ser aberta.
 - O HUD e o EventBus indicam recolha da chave, abertura da porta e conclusão.
 
+## Level 06 — Desafio Final
+
+- Mapa isométrico ampliado de 7 × 7 quadrículas.
+- Liga três lâmpadas adjacentes para abrir a primeira porta.
+- Empurra ou agarra a caixa para libertar o caminho até à primeira chave.
+- Atravessa a primeira porta e recolhe a segunda chave.
+- A segunda porta exige as duas chaves e conduz à saída.
+- O HUD indica lâmpadas acesas, portas, chaves e eventos.
+
 ## Assets guardados
 
 - `assets/characters/`: spritesheet PNG, metadados JSON e o ZIP original.
@@ -97,6 +106,7 @@ src/
   levels/level-03.js
   levels/level-04.js
   levels/level-05.js
+  levels/level-06.js
   core/event-bus.js
   scenes/lab-scene.js
   main.js

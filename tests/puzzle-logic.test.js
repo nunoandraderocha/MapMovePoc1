@@ -1,11 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  areAllLampsOn,
+  canUnlockFinalDoor,
   isPuzzleComplete,
   tryCollectKey,
   tryUnlockDoor
 } from "../src/mechanics/puzzle-logic.js";
 import { level05 } from "../src/levels/level-05.js";
+import { level06 } from "../src/levels/level-06.js";
 
 test("the key is collected only when the player enters its cell", () => {
   assert.deepEqual(
@@ -57,4 +60,29 @@ test("the Level 05 wall leaves the locked door as the only crossing", () => {
     );
     assert.equal(isBlocked, !isDoorCell);
   }
+});
+
+test("the Level 06 first door requires all three lamps", () => {
+  assert.equal(areAllLampsOn([false, true, true]), false);
+  assert.equal(areAllLampsOn([true, true, true]), true);
+  assert.equal(areAllLampsOn([]), false);
+});
+
+test("the Level 06 final door requires both keys", () => {
+  assert.equal(canUnlockFinalDoor(false, false), false);
+  assert.equal(canUnlockFinalDoor(true, false), false);
+  assert.equal(canUnlockFinalDoor(false, true), false);
+  assert.equal(canUnlockFinalDoor(true, true), true);
+});
+
+test("the Level 06 challenge contains all required stages", () => {
+  assert.equal(level06.width, 7);
+  assert.equal(level06.height, 7);
+  assert.equal(level06.lamps.length, 3);
+  assert.ok(level06.movableObject);
+  assert.ok(level06.key1);
+  assert.ok(level06.key2);
+  assert.ok(level06.door1);
+  assert.ok(level06.door2);
+  assert.ok(level06.exit);
 });
